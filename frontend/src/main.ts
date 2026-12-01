@@ -1,6 +1,9 @@
 import { api, sessaoAtual } from "./api.js";
 import { $, aviso, esc, mensagemDe } from "./ui.js";
+import { abrirLivro } from "./abertura.js";
+import { montarEstante } from "./estante.js";
 import { mostrarConsulta } from "./visao-consulta.js";
+import { mostrarInicio } from "./visao-inicio.js";
 import { mostrarLogin } from "./visao-login.js";
 import { mostrarMeusEmprestimos } from "./visao-leitor.js";
 import { mostrarLogs, mostrarUsuariosAdmin } from "./visao-admin.js";
@@ -25,12 +28,18 @@ function telasDisponiveis(): Tela[] {
   const consulta: Tela = { id: "acervo", titulo: "Consultar acervo", abrir: mostrarConsulta };
   if (!sessao) {
     return [
+      {
+        id: "inicio",
+        titulo: "Início",
+        oculta: true,
+        abrir: (r) => mostrarInicio(r, () => void abrirLivro(() => navegar("acervo")), () => navegar("login")),
+      },
       { ...consulta, oculta: true },
       {
         id: "login",
         titulo: "Entrar",
         oculta: true,
-        abrir: (r) => mostrarLogin(r, () => navegar("inicio"), () => navegar("acervo")),
+        abrir: (r) => mostrarLogin(r, () => navegar("inicio"), voltar),
       },
     ];
   }
@@ -81,12 +90,29 @@ function desenharMenu(ativa: string): void {
     : `<button id="entrar" class="${ativa === "login" ? "ativo" : ""}">Entrar</button>`;
 }
 
-async function navegar(id: string): Promise<void> {
+/** Posição no histórico do navegador (0 = primeira tela aberta nesta aba). */
+type Estado = { tela: string; indice: number };
+let telaAtual: string | null = null;
+
+/**
+ * Abre uma tela. Cada troca vira uma entrada no histórico do navegador,
+ * para que a seta "voltar" (do navegador ou da própria tela) leve à tela anterior.
+ */
+async function navegar(id: string, registrar = true): Promise<void> {
   const telas = telasDisponiveis();
   const tela = telas.find((t) => t.id === id) ?? telas[0];
   if (!tela) {
     return;
   }
+  if (registrar) {
+    const estado = history.state as Estado | null;
+    if (telaAtual === null) {
+      history.replaceState({ tela: tela.id, indice: 0 } satisfies Estado, "");
+    } else if (tela.id !== telaAtual) {
+      history.pushState({ tela: tela.id, indice: (estado?.indice ?? 0) + 1 } satisfies Estado, "");
+    }
+  }
+  telaAtual = tela.id;
   desenharMenu(tela.id);
   try {
     await tela.abrir(raiz);
@@ -94,6 +120,24 @@ async function navegar(id: string): Promise<void> {
     aviso(mensagemDe(e), "erro");
   }
 }
+
+/** Volta à tela anterior; se não houver (página aberta direto), vai para a consulta do acervo. */
+function voltar(): void {
+  const estado = history.state as Estado | null;
+  if (estado && estado.indice > 0) {
+    history.back();
+  } else {
+    void navegar("acervo");
+  }
+}
+
+window.addEventListener("popstate", (ev) => {
+  const estado = ev.state as Estado | null;
+  void navegar(estado?.tela ?? "inicio", false);
+});
+
+// Clicar na marca "Biblioteca" volta à tela inicial (visitante: frase de boas-vindas).
+document.querySelector(".marca")?.addEventListener("click", () => void navegar("inicio"));
 
 $("#menu").addEventListener("click", (ev) => {
   const b = (ev.target as HTMLElement).closest<HTMLButtonElement>("[data-tela]");
@@ -114,4 +158,5 @@ $("#usuario").addEventListener("click", async (ev) => {
   }
 });
 
+montarEstante();
 void navegar("inicio");

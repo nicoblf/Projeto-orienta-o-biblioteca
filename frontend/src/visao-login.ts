@@ -5,6 +5,10 @@ import { $, aviso, mensagemDe } from "./ui.js";
 export function mostrarLogin(raiz: HTMLElement, aoEntrar: (s: Sessao) => void, aoVoltar: () => void): void {
   raiz.innerHTML = `
     <section class="cartao estreito">
+      <button type="button" class="botao-voltar" id="voltar" title="Voltar à tela anterior">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        Voltar
+      </button>
       <div class="abas">
         <button type="button" id="aba-entrar" class="aba ativa">Entrar</button>
         <button type="button" id="aba-cadastro" class="aba">Criar conta de leitor</button>
@@ -14,7 +18,6 @@ export function mostrarLogin(raiz: HTMLElement, aoEntrar: (s: Sessao) => void, a
         <label>E-mail <input id="email" type="email" required autocomplete="username" /></label>
         <label>Senha <input id="senha" type="password" required autocomplete="current-password" /></label>
         <button type="submit">Entrar</button>
-        <button type="button" id="voltar" class="secundario">Voltar à consulta do acervo</button>
         <details class="ajuda">
           <summary>Contas de demonstração</summary>
           <p>Bibliotecário: <code>bibliotecario@biblioteca.com</code> / <code>admin123</code></p>
@@ -31,7 +34,6 @@ export function mostrarLogin(raiz: HTMLElement, aoEntrar: (s: Sessao) => void, a
         <label>E-mail <input id="c-email" type="email" required autocomplete="email" /></label>
         <label>Senha (mín. 6 caracteres) <input id="c-senha" type="password" minlength="6" required autocomplete="new-password" /></label>
         <button type="submit">Criar conta e entrar</button>
-        <button type="button" id="voltar2" class="secundario">Voltar à consulta do acervo</button>
       </form>
     </section>`;
 
@@ -49,7 +51,6 @@ export function mostrarLogin(raiz: HTMLElement, aoEntrar: (s: Sessao) => void, a
   abaEntrar.addEventListener("click", () => alternar(false));
   abaCadastro.addEventListener("click", () => alternar(true));
   $("#voltar", raiz).addEventListener("click", aoVoltar);
-  $("#voltar2", raiz).addEventListener("click", aoVoltar);
 
   formLogin.addEventListener("submit", async (ev) => {
     ev.preventDefault();
