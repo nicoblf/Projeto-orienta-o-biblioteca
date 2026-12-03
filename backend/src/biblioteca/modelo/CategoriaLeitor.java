@@ -12,7 +12,7 @@ public class CategoriaLeitor implements Identificavel {
     private final String nome;
     private final int prazoDias;
     private final int limiteObras;
-    private final double valorMultaDiaria;
+    private double valorMultaDiaria;
     private final int limiteRenovacoes;
 
     public CategoriaLeitor(String nome, int prazoDias, int limiteObras, double valorMultaDiaria, int limiteRenovacoes) {
@@ -53,6 +53,17 @@ public class CategoriaLeitor implements Identificavel {
 
     public double getValorMultaDiaria() {
         return valorMultaDiaria;
+    }
+
+    /**
+     * Novo valor da multa por dia de atraso (definido pelo administrador). Vale para as multas geradas
+     * a partir de agora e para as estimativas dos atrasos em andamento; multas já geradas não mudam.
+     */
+    public void alterarValorMultaDiaria(double novoValor) {
+        if (Double.isNaN(novoValor) || novoValor < 0 || novoValor > 1000) {
+            throw new RegraNegocioException("A multa diária deve estar entre R$ 0,00 e R$ 1.000,00.");
+        }
+        this.valorMultaDiaria = Math.round(novoValor * 100.0) / 100.0;
     }
 
     public int getLimiteRenovacoes() {

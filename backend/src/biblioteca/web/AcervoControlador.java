@@ -42,6 +42,10 @@ public class AcervoControlador implements Controlador {
             return Resposta.criado(Apresentacao.exemplar(e));
         });
 
+        // Todos os exemplares (com o título do livro): o balcão busca por tombo ou nome do livro.
+        r.adicionar("GET", "/api/exemplares", Perfil.BIBLIOTECARIO, ctx ->
+                Resposta.ok(acervo.listarExemplares().stream().map(Apresentacao::exemplar).toList()));
+
         r.adicionar("POST", "/api/exemplares/{id}/baixa", Perfil.BIBLIOTECARIO, ctx -> {
             acervo.registrarBaixa(ctx.idRota("id"), ctx.texto("motivo"));
             return Resposta.ok(Apresentacao.exemplar(acervo.buscarExemplar(ctx.idRota("id"))));

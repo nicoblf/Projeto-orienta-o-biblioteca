@@ -37,15 +37,16 @@ public class CirculacaoServico {
     }
 
     public Emprestimo registrarEmprestimo(Bibliotecario bibliotecario, String matricula, String codigoTombo) {
+        acervo.processarReservasVencidas();
         Leitor leitor = leitores.buscarPorMatricula(matricula);
         Exemplar exemplar = acervo.buscarExemplarPorTombo(codigoTombo);
         return gravarEmprestimo(bibliotecario.registrarEmprestimo(leitor, exemplar));
     }
 
-    /** Grava o empréstimo novo e a nova situação (EMPRESTADO) do exemplar. */
+    /** Grava o empréstimo novo, a nova situação (EMPRESTADO) do exemplar e a reserva atendida, se houver. */
     private Emprestimo gravarEmprestimo(Emprestimo emprestimo) {
         emprestimos.salvar(emprestimo);
-        acervo.atualizarExemplar(emprestimo.getExemplar());
+        acervo.gravarSituacaoDo(emprestimo.getExemplar().getLivro());
         return emprestimo;
     }
 
@@ -61,7 +62,8 @@ public class CirculacaoServico {
     public Emprestimo registrarDevolucao(Bibliotecario bibliotecario, Emprestimo emprestimo, LocalDate data) {
         bibliotecario.registrarDevolucao(emprestimo, data);
         emprestimos.salvar(emprestimo);
-        acervo.atualizarExemplar(emprestimo.getExemplar());
+        // o exemplar volta DISPONIVEL ou, havendo fila de reserva, RESERVADO para o primeiro dela (RF11)
+        acervo.gravarSituacaoDo(emprestimo.getExemplar().getLivro());
         if (emprestimo.getMulta() != null) {
             multas.salvar(emprestimo.getMulta());
         }
@@ -115,6 +117,8 @@ public class CirculacaoServico {
         List<Exemplar> todos = acervo.listarExemplares();
         long disponiveis = todos.stream().filter(e -> e.getSituacao() == SituacaoExemplar.DISPONIVEL).count();
         long baixados = todos.stream().filter(e -> e.getSituacao() == SituacaoExemplar.BAIXADO).count();
+        long reservados = todos.stream().filter(e -> e.getSituacao() == SituacaoExemplar.RESERVADO).count();
+        long naFila = acervo.buscar(null).stream().mapToLong(l -> l.filaDeEspera().size()).sum();
 
         Map<String, Object> p = new LinkedHashMap<>();
         p.put("emprestimosAtivos", emprestimos.listarAtivos().size());
@@ -126,6 +130,8 @@ public class CirculacaoServico {
         p.put("exemplares", todos.size() - baixados);
         p.put("exemplaresDisponiveis", disponiveis);
         p.put("exemplaresBaixados", baixados);
+        p.put("exemplaresReservados", reservados);
+        p.put("reservasNaFila", naFila);
         return p;
     }
 }

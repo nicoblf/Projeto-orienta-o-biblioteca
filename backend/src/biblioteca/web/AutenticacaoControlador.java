@@ -26,11 +26,12 @@ public class AutenticacaoControlador implements Controlador {
             corpo.put("token", token);
             return Resposta.ok(corpo);
         });
-        // Autocadastro de aluno (público): cria o leitor e já inicia a sessão.
+        // Autocadastro de leitor, aluno ou professor (público): cria o leitor e já inicia a sessão.
         r.adicionar("POST", "/api/cadastro", Perfil.PUBLICO, ctx -> {
             String email = ctx.texto("email");
             String senha = ctx.texto("senha");
-            leitores.autocadastrarAluno(ctx.texto("nome"), email, senha, ctx.texto("matricula"), ctx.texto("telefone"));
+            leitores.autocadastrar(ctx.texto("categoria"), ctx.texto("nome"), email, senha, ctx.texto("matricula"),
+                    ctx.texto("telefone"));
             String token = autenticacao.login(email, senha);
             Map<String, Object> corpo = dadosUsuario(autenticacao.usuarioDoToken(token));
             corpo.put("token", token);

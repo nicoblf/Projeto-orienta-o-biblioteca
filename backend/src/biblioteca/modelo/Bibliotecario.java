@@ -35,7 +35,18 @@ public class Bibliotecario extends Usuario {
      * e limite de obras respeitado. A data é parâmetro para permitir carga de dados e testes.
      */
     public Emprestimo registrarEmprestimo(Leitor leitor, Exemplar exemplar, LocalDate dataEmprestimo) {
-        if (!exemplar.estaDisponivel()) {
+        // RF11: exemplar separado para uma reserva só sai para o leitor que reservou.
+        Reserva reservaDoExemplar = exemplar.getLivro().reservaQueSepara(exemplar).orElse(null);
+        if (exemplar.getSituacao() == SituacaoExemplar.RESERVADO) {
+            if (reservaDoExemplar == null) {
+                throw new RegraNegocioException("O exemplar " + exemplar.getCodigoTombo() + " está reservado.");
+            }
+            if (reservaDoExemplar.getLeitor() != leitor) {
+                throw new RegraNegocioException("O exemplar " + exemplar.getCodigoTombo() + " está separado para "
+                        + reservaDoExemplar.getLeitor().getNome() + " (reserva), até "
+                        + Datas.br(reservaDoExemplar.getDataLimiteRetirada()) + ".");
+            }
+        } else if (!exemplar.estaDisponivel()) {
             throw new RegraNegocioException("O exemplar " + exemplar.getCodigoTombo()
                     + " não está disponível (situação: " + exemplar.getSituacao() + ").");
         }
@@ -52,6 +63,14 @@ public class Bibliotecario extends Usuario {
         Emprestimo emprestimo = new Emprestimo(leitor, exemplar, this, dataEmprestimo);
         exemplar.alterarSituacao(SituacaoExemplar.EMPRESTADO);
         leitor.adicionarEmprestimo(emprestimo);
+        // Se o leitor tinha reserva deste título (separada para ele ou ainda na fila), ela foi atendida.
+        // Se havia OUTRO exemplar separado para ele, esse fica livre e segue para o próximo da fila.
+        exemplar.getLivro().reservaAtivaDe(leitor).ifPresent(r -> {
+            Exemplar sobra = r.atender(dataEmprestimo, exemplar);
+            if (sobra != null) {
+                exemplar.getLivro().encaminharExemplar(sobra, dataEmprestimo);
+            }
+        });
         return emprestimo;
     }
 

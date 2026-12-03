@@ -17,7 +17,8 @@ public class LeitorControlador implements Controlador {
 
     @Override
     public void registrar(Roteador r) {
-        r.adicionar("GET", "/api/categorias", Perfil.BIBLIOTECARIO, ctx ->
+        // Pública: a tela de cadastro mostra o prazo e o limite de cada categoria (não há dado pessoal aqui).
+        r.adicionar("GET", "/api/categorias", Perfil.PUBLICO, ctx ->
                 Resposta.ok(leitores.listarCategorias().stream().map(Apresentacao::categoria).toList()));
 
         r.adicionar("GET", "/api/leitores", Perfil.BIBLIOTECARIO, ctx ->

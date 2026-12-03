@@ -8,6 +8,7 @@ import biblioteca.modelo.Leitor;
 import biblioteca.modelo.Livro;
 import biblioteca.modelo.Multa;
 import biblioteca.modelo.RegistroLog;
+import biblioteca.modelo.Reserva;
 import biblioteca.modelo.Usuario;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -31,6 +32,7 @@ final class Apresentacao {
         m.put("assunto", l.getAssunto());
         m.put("disponiveis", l.qtdDisponiveis());
         m.put("total", l.qtdTotal());
+        m.put("naFila", l.filaDeEspera().size()); // só a quantidade: a consulta pública não mostra quem reservou
         return m;
     }
 
@@ -43,6 +45,18 @@ final class Apresentacao {
         m.put("situacao", e.getSituacao());
         m.put("dataBaixa", e.getDataBaixa());
         m.put("motivoBaixa", e.getMotivoBaixa());
+        Reserva r = e.getLivro().reservaQueSepara(e).orElse(null);
+        if (r != null) {
+            Map<String, Object> para = new LinkedHashMap<>();
+            para.put("reservaId", r.getId());
+            para.put("leitor", r.getLeitor().getNome());
+            para.put("matricula", r.getLeitor().getMatricula());
+            para.put("telefone", r.getLeitor().getTelefone());
+            para.put("dataLimiteRetirada", r.getDataLimiteRetirada());
+            m.put("reservadoPara", para);
+        } else {
+            m.put("reservadoPara", null);
+        }
         return m;
     }
 
@@ -136,7 +150,32 @@ final class Apresentacao {
         m.put("multaEstimada", e.multaEstimada());
         m.put("telefone", e.getLeitor().getTelefone());
         m.put("podeRenovar", e.motivoImpedimentoRenovacao() == null);
+        m.put("motivoNaoRenova", e.motivoImpedimentoRenovacao());
+        m.put("filaReserva", e.getExemplar().getLivro().filaDeEspera().size());
+        m.put("separadoPara", e.getExemplar().getLivro().reservaQueSepara(e.getExemplar())
+                .map(r -> r.getLeitor().getNome()).orElse(null));
         m.put("multa", multa(e.getMulta()));
+        return m;
+    }
+
+    static Map<String, Object> reserva(Reserva r) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", r.getId());
+        m.put("livroId", r.getLivro().getId());
+        m.put("titulo", r.getLivro().getTitulo());
+        m.put("autor", r.getLivro().getAutor());
+        m.put("leitor", r.getLeitor().getNome());
+        m.put("matricula", r.getLeitor().getMatricula());
+        m.put("telefone", r.getLeitor().getTelefone());
+        m.put("situacao", r.getSituacao());
+        m.put("ativa", r.isAtiva());
+        m.put("posicaoFila", r.getPosicaoFila());
+        m.put("tamanhoFila", r.getLivro().filaDeEspera().size());
+        m.put("dataSolicitacao", r.getDataSolicitacao());
+        m.put("codigoTombo", r.getExemplar() == null ? null : r.getExemplar().getCodigoTombo());
+        m.put("dataAviso", r.getDataAviso());
+        m.put("dataLimiteRetirada", r.getDataLimiteRetirada());
+        m.put("dataEncerramento", r.getDataEncerramento());
         return m;
     }
 }

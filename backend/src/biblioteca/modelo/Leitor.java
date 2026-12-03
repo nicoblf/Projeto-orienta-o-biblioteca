@@ -91,6 +91,41 @@ public class Leitor extends Usuario {
         return !possuiPendencias() && qtdEmprestimosAtivos() < categoria.getLimiteObras();
     }
 
+    /**
+     * Entra na fila de espera de um título sem exemplar disponível (RF11). Só faz sentido reservar o
+     * que não dá para retirar agora, e só quem poderia retirar (sem atraso nem multa) entra na fila.
+     */
+    public Reserva reservar(Livro livro, java.time.LocalDate hoje) {
+        if (!isAtivo()) {
+            throw new biblioteca.excecao.RegraNegocioException(getNome() + " está com o cadastro desativado.");
+        }
+        if (possuiPendencias()) {
+            throw new biblioteca.excecao.RegraNegocioException(getNome()
+                    + " possui atraso ou multa em aberto: regularize antes de reservar.");
+        }
+        if (livro.qtdTotal() == 0) {
+            throw new biblioteca.excecao.RegraNegocioException("\"" + livro.getTitulo()
+                    + "\" não tem exemplares em circulação; não há o que reservar.");
+        }
+        if (livro.qtdDisponiveis() > 0) {
+            throw new biblioteca.excecao.RegraNegocioException("\"" + livro.getTitulo()
+                    + "\" tem exemplar disponível agora: basta retirar no balcão.");
+        }
+        if (livro.reservaAtivaDe(this).isPresent()) {
+            throw new biblioteca.excecao.RegraNegocioException(getNome() + " já tem reserva para \""
+                    + livro.getTitulo() + "\".");
+        }
+        for (Emprestimo e : emprestimos) {
+            if (e.estaAtivo() && e.getExemplar().getLivro() == livro) {
+                throw new biblioteca.excecao.RegraNegocioException(getNome() + " já está com um exemplar de \""
+                        + livro.getTitulo() + "\".");
+            }
+        }
+        Reserva reserva = new Reserva(this, livro, hoje);
+        livro.adicionarReserva(reserva);
+        return reserva;
+    }
+
     public List<Emprestimo> consultarEmprestimos() {
         return Collections.unmodifiableList(emprestimos);
     }

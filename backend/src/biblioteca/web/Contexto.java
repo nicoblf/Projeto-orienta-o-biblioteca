@@ -46,6 +46,19 @@ public class Contexto {
         return v == null ? null : v.toString();
     }
 
+    /** Número com casas decimais (aceita 1.5, "1.5" ou "1,5"). */
+    public double decimal(String campo) {
+        Object v = corpo.get(campo);
+        if (v instanceof Number n) {
+            return n.doubleValue();
+        }
+        try {
+            return Double.parseDouble(String.valueOf(v).trim().replace(',', '.'));
+        } catch (NumberFormatException e) {
+            throw new RegraNegocioException("O campo " + campo + " deve ser numérico.");
+        }
+    }
+
     public int inteiro(String campo) {
         Object v = corpo.get(campo);
         if (v instanceof Number n) {

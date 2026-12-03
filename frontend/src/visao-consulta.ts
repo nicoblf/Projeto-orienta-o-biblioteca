@@ -1,7 +1,8 @@
-import { api } from "./api.js";
+import { api, sessaoAtual } from "./api.js";
 import { criarFiltroAcervo } from "./filtros-acervo.js";
-import type { Livro } from "./tipos.js";
-import { $, aviso, esc, mensagemDe } from "./ui.js";
+import { atualizarNotificacoes } from "./notificacoes.js";
+import type { Livro, Reserva } from "./tipos.js";
+import { $, aviso, data, esc, mensagemDe } from "./ui.js";
 
 type Modo = "cartoes" | "lista";
 const CHAVE_MODO = "consulta.modo";
@@ -49,9 +50,8 @@ export async function mostrarConsulta(raiz: HTMLElement): Promise<void> {
     <div class="consulta">
       <section class="hero">
         <div class="hero-texto">
-          <span class="hero-etiqueta">Acervo aberto a todos</span>
-          <h2>Encontre seu próximo livro</h2>
-          <p>Pesquise por título, autor, assunto ou ISBN e veja na hora quantos exemplares estão livres para empréstimo.</p>
+          <h2>Acervo</h2>
+          <p>Pesquise por título, autor, assunto ou ISBN e veja quantos exemplares estão livres para empréstimo. A consulta é aberta a todos.</p>
         </div>
         <div class="hero-numeros" id="numeros">
           <div class="numero"><strong>—</strong><span>títulos</span></div>
@@ -81,6 +81,32 @@ export async function mostrarConsulta(raiz: HTMLElement): Promise<void> {
   let todos: Livro[] = [];
   let carregando = true;
   let modo: Modo = localStorage.getItem(CHAVE_MODO) === "lista" ? "lista" : "cartoes";
+  const sessao = sessaoAtual();
+  const ehLeitor = sessao?.perfil === "LEITOR" && !sessao.trocarSenha;
+  /** Reservas ativas do leitor logado, por título (RF11). */
+  let minhas = new Map<number, Reserva>();
+
+  /** Reserva (RF11): o leitor entra na fila de um título sem exemplar livre. */
+  function reserva(l: Livro): string {
+    const fila = l.naFila > 0 ? `<small class="na-fila">${l.naFila} na fila de reserva</small>` : "";
+    const minha = minhas.get(l.id);
+    if (minha?.situacao === "AGUARDANDO_RETIRADA") {
+      return `<div class="reserva-livro"><span class="selo verde">Separado para você</span>
+        <small>retire no balcão até ${data(minha.dataLimiteRetirada)}</small></div>`;
+    }
+    if (minha) {
+      return `<div class="reserva-livro"><span class="selo amarelo">Reservado · ${minha.posicaoFila}º de ${minha.tamanhoFila} na fila</span>
+        <small>avisaremos quando um exemplar for devolvido</small></div>`;
+    }
+    if (l.disponiveis > 0 || l.total === 0) {
+      return fila ? `<div class="reserva-livro">${fila}</div>` : "";
+    }
+    if (ehLeitor) {
+      return `<div class="reserva-livro"><button type="button" class="secundario" data-reservar="${l.id}"
+        data-titulo="${esc(l.titulo)}">Reservar</button>${fila}</div>`;
+    }
+    return `<div class="reserva-livro">${sessao ? "" : `<small>Entre como leitor para reservar.</small>`}${fila}</div>`;
+  }
 
   const filtro = criarFiltroAcervo($("#filtros", raiz), desenhar);
   const campoBusca = $<HTMLInputElement>("#f-texto", raiz);
@@ -136,6 +162,7 @@ export async function mostrarConsulta(raiz: HTMLElement): Promise<void> {
               <span class="disp-num"><strong>${l.disponiveis}</strong> de ${l.total}</span>
             </div>
             <div class="medidor ${s.classe}"><div style="width:${pct}%"></div></div>
+            ${reserva(l)}
           </div>
         </div>
       </article>`;
@@ -156,7 +183,7 @@ export async function mostrarConsulta(raiz: HTMLElement): Promise<void> {
                 <td>${esc(l.autor)}</td>
                 <td><span class="tag-assunto" style="--cor:${c1}">${esc(l.assunto)}</span></td>
                 <td class="isbn">${esc(l.isbn)}</td>
-                <td><span class="selo ${s.classe}">${l.disponiveis} de ${l.total} disponível(is)</span></td>
+                <td><span class="selo ${s.classe}">${l.disponiveis} de ${l.total} disponível(is)</span>${reserva(l)}</td>
               </tr>`;
             })
             .join("")}</tbody>
@@ -211,7 +238,31 @@ export async function mostrarConsulta(raiz: HTMLElement): Promise<void> {
     }
   });
 
-  resultado.addEventListener("click", (ev) => {
+  async function carregarMinhas(): Promise<void> {
+    if (ehLeitor) {
+      const lista = await api.minhasReservas();
+      minhas = new Map(lista.filter((r) => r.ativa).map((r) => [r.livroId, r]));
+    }
+  }
+
+  resultado.addEventListener("click", async (ev) => {
+    const reservar = (ev.target as HTMLElement).closest<HTMLButtonElement>("[data-reservar]");
+    if (reservar) {
+      const id = Number(reservar.dataset["reservar"]);
+      if (!window.confirm(`Reservar “${reservar.dataset["titulo"]}”? Você entra na fila e é avisado quando um exemplar for devolvido.`)) {
+        return;
+      }
+      try {
+        const feita = await api.reservar(id);
+        aviso(`Reserva feita: você é o ${feita.posicaoFila}º da fila de “${feita.titulo}”.`, "ok");
+        [todos] = await Promise.all([api.buscarLivros(""), carregarMinhas()]);
+        desenhar();
+        void atualizarNotificacoes();
+      } catch (e) {
+        aviso(mensagemDe(e), "erro");
+      }
+      return;
+    }
     if ((ev.target as HTMLElement).closest("#limpar")) {
       raiz.querySelectorAll<HTMLInputElement | HTMLSelectElement>("#filtros input, #filtros select").forEach((el) => {
         el.value = "";
@@ -222,7 +273,7 @@ export async function mostrarConsulta(raiz: HTMLElement): Promise<void> {
 
   desenhar();
   try {
-    todos = await api.buscarLivros("");
+    [todos] = await Promise.all([api.buscarLivros(""), carregarMinhas()]);
     carregando = false;
     filtro.popular(todos);
     desenharNumeros();

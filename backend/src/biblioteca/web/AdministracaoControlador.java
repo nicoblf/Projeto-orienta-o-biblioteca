@@ -49,6 +49,14 @@ public class AdministracaoControlador implements Controlador {
                     : "Usuário desativado: ele tem histórico de empréstimos, então o cadastro foi mantido no histórico, sem acesso ao sistema."));
         });
 
+        r.adicionar("POST", "/api/admin/categorias/{id}/multa-diaria", Perfil.ADMIN, ctx ->
+                Resposta.ok(Apresentacao.categoria(administracao.alterarMultaDiaria(ctx.idRota("id"), ctx.decimal("valor")))));
+
+        r.adicionar("POST", "/api/admin/multas/{id}/valor", Perfil.ADMIN, ctx -> {
+            var m = administracao.ajustarMulta(ctx.idRota("id"), ctx.decimal("valor"));
+            return Resposta.ok(Map.of("id", m.getId(), "valor", m.getValor()));
+        });
+
         r.adicionar("GET", "/api/admin/logs", Perfil.ADMIN, ctx ->
                 Resposta.ok(log.listarRecentes(LIMITE_LOGS).stream().map(Apresentacao::log).toList()));
     }

@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import type { Sessao } from "./tipos.js";
+import type { Categoria, Sessao } from "./tipos.js";
 import { $, aviso, mensagemDe } from "./ui.js";
 
 export function mostrarLogin(raiz: HTMLElement, aoEntrar: (s: Sessao) => void, aoVoltar: () => void): void {
@@ -27,9 +27,17 @@ export function mostrarLogin(raiz: HTMLElement, aoEntrar: (s: Sessao) => void, a
       </form>
 
       <form id="cadastro" class="coluna" hidden>
-        <p class="ajuda">Cadastre-se como leitor (prazo de 7 dias, até 3 obras). Seu RA é a matrícula usada no balcão.</p>
+        <div class="switch-categoria" role="group" aria-label="Tipo de conta">
+          <span id="rot-aluno" class="ativo">Aluno</span>
+          <label class="switch" title="Alternar entre aluno e professor">
+            <input id="c-professor" type="checkbox" role="switch" aria-label="Sou professor" />
+            <span class="trilho"></span>
+          </label>
+          <span id="rot-professor">Professor</span>
+        </div>
+        <p class="ajuda" id="c-regras">Cadastre-se como aluno (prazo de 7 dias, até 3 obras). Seu RA é a matrícula usada no balcão.</p>
         <label>Nome completo <input id="c-nome" required autocomplete="name" /></label>
-        <label>RA (matrícula) <input id="c-ra" required placeholder="Ex.: RA2024010" /></label>
+        <label><span id="c-ra-rotulo">RA (matrícula)</span> <input id="c-ra" required placeholder="Ex.: RA2024010" /></label>
         <label>Telefone (com DDD) <input id="c-tel" type="tel" required placeholder="(11) 91234-5678" autocomplete="tel" /></label>
         <label>E-mail <input id="c-email" type="email" required autocomplete="email" /></label>
         <label>Senha (mín. 6 caracteres) <input id="c-senha" type="password" minlength="6" required autocomplete="new-password" /></label>
@@ -48,6 +56,28 @@ export function mostrarLogin(raiz: HTMLElement, aoEntrar: (s: Sessao) => void, a
     abaEntrar.classList.toggle("ativa", !cadastro);
     abaCadastro.classList.toggle("ativa", cadastro);
   }
+  // Aluno x Professor: muda as regras mostradas (prazo e limite vêm das categorias cadastradas).
+  const chave = $<HTMLInputElement>("#c-professor", raiz);
+  let categorias: Categoria[] = [];
+  function desenharCategoria(): void {
+    const professor = chave.checked;
+    const nome = professor ? "Professor" : "Aluno";
+    const c = categorias.find((x) => x.nome.toLowerCase() === nome.toLowerCase());
+    const regras = c ? `prazo de ${c.prazoDias} dias, até ${c.limiteObras} obras` : professor ? "prazo e limite de professor" : "prazo e limite de aluno";
+    $("#rot-aluno", raiz).classList.toggle("ativo", !professor);
+    $("#rot-professor", raiz).classList.toggle("ativo", professor);
+    $("#c-regras", raiz).textContent = professor
+      ? `Cadastre-se como professor (${regras}). Use a sua matrícula ou registro funcional da instituição; ela é usada no balcão.`
+      : `Cadastre-se como aluno (${regras}). Seu RA é a matrícula usada no balcão.`;
+    $("#c-ra-rotulo", raiz).textContent = professor ? "Matrícula do professor" : "RA (matrícula)";
+    $<HTMLInputElement>("#c-ra", raiz).placeholder = professor ? "Ex.: PROF0010" : "Ex.: RA2024010";
+  }
+  chave.addEventListener("change", desenharCategoria);
+  void api.listarCategorias().then((lista) => {
+    categorias = lista;
+    desenharCategoria();
+  }).catch(() => undefined);
+
   abaEntrar.addEventListener("click", () => alternar(false));
   abaCadastro.addEventListener("click", () => alternar(true));
   $("#voltar", raiz).addEventListener("click", aoVoltar);
@@ -71,6 +101,7 @@ export function mostrarLogin(raiz: HTMLElement, aoEntrar: (s: Sessao) => void, a
         email: v("#c-email"),
         telefone: v("#c-tel"),
         senha: v("#c-senha"),
+        categoria: chave.checked ? "Professor" : "Aluno",
       });
       aviso("Cadastro realizado. Bem-vindo(a)!", "ok");
       aoEntrar(sessao);

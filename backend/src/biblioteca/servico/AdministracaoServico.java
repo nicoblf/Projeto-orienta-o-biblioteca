@@ -4,9 +4,13 @@ import biblioteca.excecao.RecursoNaoEncontradoException;
 import biblioteca.excecao.RegraNegocioException;
 import biblioteca.modelo.Administrador;
 import biblioteca.modelo.Bibliotecario;
+import biblioteca.modelo.CategoriaLeitor;
+import biblioteca.modelo.Multa;
 import biblioteca.modelo.Leitor;
 import biblioteca.modelo.Usuario;
+import biblioteca.repositorio.CategoriaRepositorio;
 import biblioteca.repositorio.EmprestimoRepositorio;
+import biblioteca.repositorio.MultaRepositorio;
 import biblioteca.repositorio.UsuarioRepositorio;
 import biblioteca.util.SenhaUtil;
 import java.util.List;
@@ -21,12 +25,35 @@ public class AdministracaoServico {
     private final UsuarioRepositorio usuarios;
     private final EmprestimoRepositorio emprestimos;
     private final AutenticacaoServico autenticacao;
+    private final CategoriaRepositorio categorias;
+    private final MultaRepositorio multas;
+    private final ReservaServico reservas;
 
     public AdministracaoServico(UsuarioRepositorio usuarios, EmprestimoRepositorio emprestimos,
-                                AutenticacaoServico autenticacao) {
+                                AutenticacaoServico autenticacao, CategoriaRepositorio categorias,
+                                MultaRepositorio multas, ReservaServico reservas) {
+        this.reservas = reservas;
         this.usuarios = usuarios;
         this.emprestimos = emprestimos;
         this.autenticacao = autenticacao;
+        this.categorias = categorias;
+        this.multas = multas;
+    }
+
+    /** Altera a multa por dia de atraso de uma categoria de leitor. */
+    public CategoriaLeitor alterarMultaDiaria(int categoriaId, double valor) {
+        CategoriaLeitor c = categorias.buscarPorId(categoriaId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Categoria não encontrada."));
+        c.alterarValorMultaDiaria(valor);
+        return categorias.salvar(c);
+    }
+
+    /** Aumenta ou diminui o valor de uma multa ainda não paga. */
+    public Multa ajustarMulta(int multaId, double valor) {
+        Multa m = multas.buscarPorId(multaId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Multa não encontrada."));
+        m.ajustarValor(valor);
+        return multas.salvar(m);
     }
 
     /**
@@ -55,7 +82,9 @@ public class AdministracaoServico {
             if (l.possuiMultaEmAberto()) {
                 throw new RegraNegocioException(l.getNome() + " tem multa em aberto. Registre o pagamento antes de excluir.");
             }
-            temHistorico = !l.consultarEmprestimos().isEmpty();
+            // sai das filas de reserva; quem já reservou também tem histórico (RF11)
+            boolean tinhaReservas = reservas.cancelarTodasDo(l);
+            temHistorico = !l.consultarEmprestimos().isEmpty() || tinhaReservas;
         } else {
             temHistorico = emprestimos.listar().stream().anyMatch(e -> e.getBibliotecario() == alvo);
         }

@@ -68,8 +68,14 @@ export function quadroSenhaProvisoria(nome: string, email: string, senha: string
     </div>`;
 }
 
-/** Liga os botões "Copiar" dos quadros de senha dentro de `raiz`. */
+const jaLigados = new WeakSet<HTMLElement>();
+
+/** Liga os botões "Copiar" dos quadros de senha dentro de `raiz` (uma vez só: `raiz` é reaproveitada entre as telas). */
 export function ligarCopiar(raiz: HTMLElement): void {
+  if (jaLigados.has(raiz)) {
+    return;
+  }
+  jaLigados.add(raiz);
   raiz.addEventListener("click", (ev) => {
     const b = (ev.target as HTMLElement).closest<HTMLButtonElement>("[data-copiar]");
     if (b) {

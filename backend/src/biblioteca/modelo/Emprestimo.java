@@ -84,6 +84,9 @@ public class Emprestimo implements Identificavel {
         if (leitor.possuiPendencias()) {
             return "O leitor possui atraso ou multa em aberto.";
         }
+        if (exemplar.getLivro().possuiFilaDeEspera()) {
+            return "Há leitor(es) na fila de reserva deste título; devolva até a data prevista.";
+        }
         return null;
     }
 
@@ -107,6 +110,8 @@ public class Emprestimo implements Identificavel {
         this.dataDevolucao = data;
         if (exemplar.getSituacao() == SituacaoExemplar.EMPRESTADO) {
             exemplar.alterarSituacao(SituacaoExemplar.DISPONIVEL);
+            // RF11: havendo fila de reserva para o título, o exemplar já fica separado para o primeiro dela.
+            exemplar.getLivro().encaminharExemplar(exemplar, data);
         }
         if (diasAtraso() > 0) {
             this.multa = new Multa(this);

@@ -63,11 +63,15 @@ public class Roteador implements HttpHandler {
             Map.entry("POST /api/leitores", "Cadastro de leitor"),
             Map.entry("POST /api/admin/funcionarios", "Cadastro de funcionário"),
             Map.entry("POST /api/admin/usuarios/{id}/redefinir-senha", "Redefinição de senha"),
-            Map.entry("DELETE /api/admin/usuarios/{id}", "Exclusão de usuário"));
+            Map.entry("DELETE /api/admin/usuarios/{id}", "Exclusão de usuário"),
+            Map.entry("POST /api/admin/categorias/{id}/multa-diaria", "Alteração da multa diária"),
+            Map.entry("POST /api/admin/multas/{id}/valor", "Ajuste de valor de multa"),
+            Map.entry("POST /api/reservas", "Reserva de título"),
+            Map.entry("POST /api/reservas/{id}/cancelar", "Cancelamento de reserva"));
 
     /** Campos do corpo que podem aparecer no log (nunca senhas). */
     private static final List<String> CAMPOS_LOG = List.of(
-            "email", "nome", "matricula", "codigoTombo", "titulo", "isbn", "motivo", "registroFuncional");
+            "email", "nome", "matricula", "codigoTombo", "titulo", "isbn", "motivo", "registroFuncional", "valor", "livroId", "categoria");
 
     private final List<Rota> rotas = new ArrayList<>();
     private final AutenticacaoServico autenticacao;

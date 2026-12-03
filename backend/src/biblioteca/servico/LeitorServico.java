@@ -50,13 +50,21 @@ public class LeitorServico {
         return new AdministracaoServico.ComSenha<>(leitor, senha);
     }
 
-    /** Autocadastro público: o novo leitor entra sempre na categoria "Aluno" (o bibliotecário cadastra as demais). */
-    public Leitor autocadastrarAluno(String nome, String email, String senha, String matricula, String telefone) {
-        CategoriaLeitor aluno = categorias.listar().stream()
-                .filter(c -> c.getNome().equalsIgnoreCase("Aluno"))
+    /** Categorias que podem ser escolhidas no autocadastro público. */
+    public static final List<String> CATEGORIAS_AUTOCADASTRO = List.of("Aluno", "Professor");
+
+    /** Autocadastro público: o próprio leitor escolhe se é aluno ou professor (padrão: aluno). */
+    public Leitor autocadastrar(String nomeCategoria, String nome, String email, String senha, String matricula,
+                                String telefone) {
+        String escolhida = nomeCategoria == null || nomeCategoria.isBlank() ? "Aluno" : nomeCategoria.trim();
+        if (CATEGORIAS_AUTOCADASTRO.stream().noneMatch(c -> c.equalsIgnoreCase(escolhida))) {
+            throw new RegraNegocioException("Categoria inválida: escolha Aluno ou Professor.");
+        }
+        CategoriaLeitor categoria = categorias.listar().stream()
+                .filter(c -> c.getNome().equalsIgnoreCase(escolhida))
                 .findFirst()
-                .orElseThrow(() -> new RegraNegocioException("Categoria Aluno não configurada."));
-        return cadastrar(nome, email, senha, matricula, aluno.getId(), telefone);
+                .orElseThrow(() -> new RegraNegocioException("Categoria " + escolhida + " não configurada."));
+        return cadastrar(nome, email, senha, matricula, categoria.getId(), telefone);
     }
 
     public Leitor buscarPorMatricula(String matricula) {

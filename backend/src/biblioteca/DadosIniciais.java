@@ -67,6 +67,8 @@ public final class DadosIniciais {
         emprestar(app, maria, carla, bancoDados.getExemplares().get(1), hoje.minusDays(2));
         // Único exemplar de "Redes de Computadores" foi baixado (dano): título sem nenhum exemplar em circulação.
         app.acervo.registrarBaixa(redes.getExemplares().get(0).getId(), "Danificado");
+        // RF11: Ana entra na fila de "Sistemas de Banco de Dados" (os dois exemplares estão com Carla).
+        app.reservas.reservar(ana, bancoDados.getId());
 
         return maria;
     }

@@ -1,5 +1,6 @@
 import { api, sessaoAtual } from "./api.js";
-import { $, aviso, esc, mensagemDe } from "./ui.js";
+import { $, aviso, esc, mensagemDe, rotularTabelas } from "./ui.js";
+import { atualizarNotificacoes, configurarNotificacoes } from "./notificacoes.js";
 import { abrirLivro } from "./abertura.js";
 import { montarEstante } from "./estante.js";
 import { mostrarConsulta } from "./visao-consulta.js";
@@ -14,6 +15,7 @@ import {
   mostrarBalcao,
   mostrarLeitores,
   mostrarPainel,
+  mostrarReservas,
 } from "./visao-bibliotecario.js";
 
 /** `oculta`: a tela existe mas não aparece no menu (visitante usa o botão "Entrar" à direita). */
@@ -54,12 +56,13 @@ function telasDisponiveis(): Tela[] {
     abrir: (r) => mostrarTrocaSenha(r, false, () => navegar("inicio")),
   };
   if (sessao.perfil === "LEITOR") {
-    return [{ id: "meus", titulo: "Meus empréstimos", abrir: mostrarMeusEmprestimos }, consulta, trocarSenha];
+    return [{ id: "meus", titulo: "Meus empréstimos e reservas", abrir: mostrarMeusEmprestimos }, consulta, trocarSenha];
   }
   const balcao: Tela[] = [
     { id: "painel", titulo: "Painel", abrir: mostrarPainel },
     { id: "balcao", titulo: "Balcão", abrir: mostrarBalcao },
     { id: "atrasos", titulo: "Atrasos", abrir: mostrarAtrasos },
+    { id: "reservas", titulo: "Reservas", abrir: mostrarReservas },
     { id: "acervo-adm", titulo: "Acervo", abrir: mostrarAcervo },
     { id: "leitores", titulo: "Leitores e multas", abrir: mostrarLeitores },
   ];
@@ -84,7 +87,8 @@ function desenharMenu(ativa: string): void {
     .map((t) => `<button data-tela="${t.id}" class="${t.id === ativa ? "ativo" : ""}">${esc(t.titulo)}</button>`)
     .join("");
   $("#usuario").innerHTML = sessao
-    ? `<span>${esc(sessao.nome)} <small>(${ROTULO_PERFIL[sessao.perfil] ?? sessao.perfil})</small></span>` +
+    ? (sessao.trocarSenha ? "" : `<div id="notificacoes" class="notificacoes"></div>`) +
+      `<span class="nome-usuario">${esc(sessao.nome)} <small>(${ROTULO_PERFIL[sessao.perfil] ?? sessao.perfil})</small></span>` +
       (sessao.trocarSenha ? "" : `<button id="minha-senha" class="secundario ${ativa === "senha" ? "ativo" : ""}">Trocar senha</button>`) +
       `<button id="sair" class="secundario">Sair</button>`
     : `<button id="entrar" class="${ativa === "login" ? "ativo" : ""}">Entrar</button>`;
@@ -112,8 +116,14 @@ async function navegar(id: string, registrar = true): Promise<void> {
       history.pushState({ tela: tela.id, indice: (estado?.indice ?? 0) + 1 } satisfies Estado, "");
     }
   }
+  if (!registrar && tela.id !== id) {
+    // a tela guardada não existe mais para este usuário (ex.: saiu da conta): corrige o histórico
+    const estado = history.state as Estado | null;
+    history.replaceState({ tela: tela.id, indice: estado?.indice ?? 0 } satisfies Estado, "");
+  }
   telaAtual = tela.id;
   desenharMenu(tela.id);
+  void atualizarNotificacoes();
   try {
     await tela.abrir(raiz);
   } catch (e) {
@@ -158,5 +168,24 @@ $("#usuario").addEventListener("click", async (ev) => {
   }
 });
 
+// No celular as tabelas viram cartões: cada célula precisa saber o nome da sua coluna.
+new MutationObserver(() => rotularTabelas(raiz)).observe(raiz, { childList: true, subtree: true });
+configurarNotificacoes((tela) => void navegar(tela));
+
+// Sessão vencida: avisa e leva ao login, em vez de deixar a tela "logada" sem funcionar.
+window.addEventListener("sessao-expirada", () => {
+  if (telaAtual !== "login") {
+    aviso("Sua sessão expirou. Entre novamente.", "erro");
+    void navegar("login");
+  }
+});
+
 montarEstante();
-void navegar("inicio");
+// Ao recarregar a página (F5), continua na mesma tela: o navegador guarda a tela no histórico.
+const estadoInicial = history.state as Estado | null;
+if (estadoInicial?.tela) {
+  telaAtual = estadoInicial.tela;
+  void navegar(estadoInicial.tela, false);
+} else {
+  void navegar("inicio");
+}

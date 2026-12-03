@@ -192,6 +192,30 @@ public final class Banco {
             valor NUMERIC(8,2) NOT NULL,
             data_geracao DATE NOT NULL,
             paga BOOLEAN NOT NULL DEFAULT FALSE
-        )"""
+        )""",
+        // RF11: fila de reservas por título.
+        """
+        CREATE TABLE IF NOT EXISTS reserva (
+            id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            leitor_id INT NOT NULL REFERENCES usuario(id),
+            livro_id INT NOT NULL REFERENCES livro(id),
+            data_solicitacao DATE NOT NULL,
+            situacao VARCHAR(25) NOT NULL
+                CHECK (situacao IN ('NA_FILA','AGUARDANDO_RETIRADA','ATENDIDA','CANCELADA','EXPIRADA')),
+            exemplar_id INT REFERENCES exemplar(id),
+            data_aviso DATE,
+            data_limite_retirada DATE,
+            data_encerramento DATE
+        )""",
+        // Sessões de login (só o hash do token), para não desconectar todos ao reiniciar o servidor.
+        """
+        CREATE TABLE IF NOT EXISTS sessao (
+            token_hash VARCHAR(64) PRIMARY KEY,
+            usuario_id INT NOT NULL REFERENCES usuario(id) ON DELETE CASCADE,
+            criada_em TIMESTAMP NOT NULL
+        )""",
+        // Um leitor tem no máximo uma reserva ativa por título.
+        "CREATE UNIQUE INDEX IF NOT EXISTS uma_reserva_ativa_por_leitor_e_livro "
+            + "ON reserva (leitor_id, livro_id) WHERE situacao IN ('NA_FILA','AGUARDANDO_RETIRADA')"
     };
 }

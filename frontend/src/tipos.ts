@@ -41,6 +41,8 @@ export interface Livro {
   assunto: string;
   disponiveis: number;
   total: number;
+  /** Leitores na fila de reserva deste título (RF11). */
+  naFila: number;
 }
 
 export type SituacaoExemplar = "DISPONIVEL" | "EMPRESTADO" | "RESERVADO" | "BAIXADO";
@@ -53,6 +55,8 @@ export interface Exemplar {
   situacao: SituacaoExemplar;
   dataBaixa: string | null;
   motivoBaixa: string | null;
+  /** Quando RESERVADO: para quem o exemplar está separado. */
+  reservadoPara: { reservaId: number; leitor: string; matricula: string; telefone: string | null; dataLimiteRetirada: string } | null;
 }
 
 export interface Categoria {
@@ -102,6 +106,11 @@ export interface Emprestimo {
   multaEstimada: number;
   telefone: string | null;
   podeRenovar: boolean;
+  motivoNaoRenova: string | null;
+  /** Leitores na fila de reserva do título deste empréstimo. */
+  filaReserva: number;
+  /** Depois da devolução: nome de quem tinha reserva e recebeu o exemplar separado. */
+  separadoPara: string | null;
   multa: Multa | null;
 }
 
@@ -115,4 +124,30 @@ export interface Painel {
   exemplares: number;
   exemplaresDisponiveis: number;
   exemplaresBaixados: number;
+  exemplaresReservados: number;
+  reservasNaFila: number;
+}
+
+export type SituacaoReserva = "NA_FILA" | "AGUARDANDO_RETIRADA" | "ATENDIDA" | "CANCELADA" | "EXPIRADA";
+
+/** Reserva de um título (RF11). */
+export interface Reserva {
+  id: number;
+  livroId: number;
+  titulo: string;
+  autor: string;
+  leitor: string;
+  matricula: string;
+  telefone: string | null;
+  situacao: SituacaoReserva;
+  ativa: boolean;
+  /** 1 = próximo a ser atendido; 0 quando não está mais esperando. */
+  posicaoFila: number;
+  tamanhoFila: number;
+  dataSolicitacao: string;
+  /** Exemplar separado para o leitor (quando aguardando retirada). */
+  codigoTombo: string | null;
+  dataAviso: string | null;
+  dataLimiteRetirada: string | null;
+  dataEncerramento: string | null;
 }

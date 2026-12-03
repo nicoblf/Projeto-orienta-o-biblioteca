@@ -30,6 +30,33 @@ export function $<T extends HTMLElement>(seletor: string, raiz: ParentNode = doc
   return el;
 }
 
+/**
+ * Copia o texto do cabeçalho de cada coluna para `data-label` das células. No celular (CSS),
+ * cada linha da tabela vira um cartão com "rótulo: valor".
+ */
+export function rotularTabelas(raiz: ParentNode): void {
+  raiz.querySelectorAll<HTMLTableElement>("table:not([data-rotulada])").forEach((tabela) => {
+    const nomes = Array.from(tabela.querySelectorAll("thead th")).map((th) => th.textContent?.trim() ?? "");
+    if (nomes.length === 0) {
+      return;
+    }
+    tabela.dataset["rotulada"] = "";
+    tabela.querySelectorAll("tbody tr").forEach((tr) =>
+      Array.from(tr.children).forEach((td, i) => {
+        const rotulo = nomes[i] ?? "";
+        td.setAttribute("data-label", rotulo);
+        // conteúdo num bloco só, para ficar inteiro na coluna do valor (o rótulo vem do CSS)
+        if (rotulo && !td.querySelector(":scope > .celula")) {
+          const celula = document.createElement("div");
+          celula.className = "celula";
+          celula.append(...Array.from(td.childNodes));
+          td.append(celula);
+        }
+      }),
+    );
+  });
+}
+
 let temporizador: number | undefined;
 
 /** Mensagem rápida no canto da tela. */

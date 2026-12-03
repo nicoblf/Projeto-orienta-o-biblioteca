@@ -24,6 +24,13 @@ public class CategoriaRepositorio extends RepositorioMemoria<CategoriaLeitor> {
                 c.getValorMultaDiaria(), c.getLimiteRenovacoes());
     }
 
+    @Override
+    protected void atualizar(CategoriaLeitor c) {
+        if (banco != null) {
+            banco.executar("UPDATE categoria_leitor SET valor_multa_diaria = ? WHERE id = ?", c.getValorMultaDiaria(), c.getId());
+        }
+    }
+
     public void carregar() {
         banco.consultar("SELECT * FROM categoria_leitor ORDER BY id", rs -> {
             CategoriaLeitor c = new CategoriaLeitor(rs.getString("nome"), rs.getInt("prazo_dias"),

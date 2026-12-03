@@ -15,16 +15,15 @@ export function mostrarInicio(raiz: HTMLElement, irAoAcervo: () => void, irAoLog
 
   raiz.innerHTML = `
     <section class="inicio">
-      <span class="inicio-etiqueta">✦ Bem-vindo à Biblioteca ✦</span>
       <blockquote class="frase" id="frase"></blockquote>
       <div class="inicio-acoes">
         <button type="button" class="botao-acervo" id="ir-acervo">
           Entrar no acervo
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
         </button>
-        <button type="button" class="botao-conta" id="ir-login">Já tenho conta · Entrar</button>
+        <button type="button" class="botao-conta" id="ir-login">Já tenho cadastro</button>
       </div>
-      <button type="button" class="outra-frase" id="outra-frase">↻ Outra frase</button>
+      <button type="button" class="outra-frase" id="outra-frase">outra citação</button>
     </section>`;
 
   const frase = raiz.querySelector<HTMLElement>("#frase");

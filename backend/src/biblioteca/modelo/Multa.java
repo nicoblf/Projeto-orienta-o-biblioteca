@@ -8,7 +8,7 @@ public class Multa implements Identificavel {
 
     private int id;
     private final Emprestimo emprestimo;
-    private final double valor;
+    private double valor;
     private final LocalDate dataGeracao;
     private boolean paga;
 
@@ -39,6 +39,17 @@ public class Multa implements Identificavel {
             throw new RegraNegocioException("Esta multa já foi paga.");
         }
         this.paga = true;
+    }
+
+    /** Ajuste manual do valor pelo administrador (desconto ou acréscimo). Multa já paga não muda. */
+    public void ajustarValor(double novoValor) {
+        if (paga) {
+            throw new RegraNegocioException("Esta multa já foi paga e não pode ser alterada.");
+        }
+        if (Double.isNaN(novoValor) || novoValor < 0 || novoValor > 100000) {
+            throw new RegraNegocioException("Valor de multa inválido.");
+        }
+        this.valor = Math.round(novoValor * 100.0) / 100.0;
     }
 
     @Override

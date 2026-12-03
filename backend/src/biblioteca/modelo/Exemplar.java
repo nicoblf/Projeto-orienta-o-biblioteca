@@ -52,6 +52,10 @@ public class Exemplar implements Identificavel {
         if (situacao == SituacaoExemplar.EMPRESTADO) {
             throw new RegraNegocioException("O exemplar " + codigoTombo + " está emprestado: registre a devolução antes da baixa.");
         }
+        if (situacao == SituacaoExemplar.RESERVADO) {
+            throw new RegraNegocioException("O exemplar " + codigoTombo
+                    + " está separado para uma reserva: cancele a reserva antes da baixa.");
+        }
         this.situacao = SituacaoExemplar.BAIXADO;
         this.dataBaixa = LocalDate.now();
         this.motivoBaixa = motivo.trim();

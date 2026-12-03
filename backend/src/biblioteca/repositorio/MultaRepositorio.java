@@ -27,7 +27,7 @@ public class MultaRepositorio extends RepositorioMemoria<Multa> {
     @Override
     protected void atualizar(Multa m) {
         if (banco != null) {
-            banco.executar("UPDATE multa SET paga = ? WHERE id = ?", m.isPaga(), m.getId());
+            banco.executar("UPDATE multa SET paga = ?, valor = ? WHERE id = ?", m.isPaga(), m.getValor(), m.getId());
         }
     }
 

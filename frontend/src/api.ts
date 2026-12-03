@@ -1,4 +1,4 @@
-import type { Categoria, Emprestimo, Exemplar, Leitor, Livro, Painel, RegistroLog, Sessao, UsuarioAdmin } from "./tipos.js";
+import type { Categoria, Emprestimo, Exemplar, Leitor, Livro, Painel, RegistroLog, Reserva, Sessao, UsuarioAdmin } from "./tipos.js";
 
 /** Erro devolvido pela API (mensagem em português vinda das regras do backend). */
 export class ErroApi extends Error {
@@ -39,7 +39,10 @@ async function chamar<T>(metodo: string, caminho: string, corpo?: unknown): Prom
   const dados = (await resposta.json().catch(() => ({}))) as { erro?: string };
   if (!resposta.ok) {
     if (resposta.status === 401 && sessao) {
-      guardarSessao(null); // sessão expirou (ex.: servidor reiniciado)
+      guardarSessao(null); // sessão expirou ou foi encerrada (ex.: senha redefinida pelo administrador)
+      if (caminho !== "/api/logout") {
+        window.dispatchEvent(new CustomEvent("sessao-expirada"));
+      }
     }
     throw new ErroApi(dados.erro ?? "Erro inesperado.", resposta.status);
   }
@@ -53,7 +56,9 @@ export const api = {
     guardarSessao(s);
     return s;
   },
-  async autocadastrar(d: { nome: string; email: string; matricula: string; telefone: string; senha: string }): Promise<Sessao> {
+  async autocadastrar(d: {
+    nome: string; email: string; matricula: string; telefone: string; senha: string; categoria: "Aluno" | "Professor";
+  }): Promise<Sessao> {
     const s = await chamar<Sessao>("POST", "/api/cadastro", d);
     guardarSessao(s);
     return s;
@@ -81,6 +86,8 @@ export const api = {
     chamar<Livro>("POST", "/api/livros", d),
   excluirLivro: (livroId: number) => chamar<{ mensagem: string }>("DELETE", `/api/livros/${livroId}`),
   listarExemplares:(livroId: number) => chamar<Exemplar[]>("GET", `/api/livros/${livroId}/exemplares`),
+  /** Todos os exemplares do acervo (balcão: busca por tombo ou título). */
+  listarTodosExemplares: () => chamar<Exemplar[]>("GET", "/api/exemplares"),
   cadastrarExemplar: (livroId: number, codigoTombo: string) =>
     chamar<Exemplar>("POST", `/api/livros/${livroId}/exemplares`, { codigoTombo }),
   baixarExemplar: (exemplarId: number, motivo: string) =>
@@ -101,6 +108,10 @@ export const api = {
   excluirUsuario: (usuarioId: number) =>
     chamar<{ apagado: boolean; mensagem: string }>("DELETE", `/api/admin/usuarios/${usuarioId}`),
   listarLogs:() => chamar<RegistroLog[]>("GET", "/api/admin/logs"),
+  alterarMultaDiaria: (categoriaId: number, valor: number) =>
+    chamar<Categoria>("POST", `/api/admin/categorias/${categoriaId}/multa-diaria`, { valor }),
+  ajustarMulta: (multaId: number, valor: number) =>
+    chamar<{ id: number; valor: number }>("POST", `/api/admin/multas/${multaId}/valor`, { valor }),
 
   // circulação
   listarEmprestimos: (status: "ativos" | "atrasados" | "todos") =>
@@ -112,4 +123,12 @@ export const api = {
   meusEmprestimos: () => chamar<Emprestimo[]>("GET", "/api/meus-emprestimos"),
   quitarMulta: (id: number) => chamar<{ mensagem: string }>("POST", `/api/multas/${id}/quitar`),
   painel: () => chamar<Painel>("GET", "/api/painel"),
+
+  // reservas (RF11)
+  /** Leitor: reserva para si. Bibliotecário: informa também a matrícula do leitor. */
+  reservar: (livroId: number, matricula?: string) =>
+    chamar<Reserva>("POST", "/api/reservas", matricula ? { livroId, matricula } : { livroId }),
+  cancelarReserva: (id: number) => chamar<Reserva>("POST", `/api/reservas/${id}/cancelar`),
+  listarReservas: (status: "ativas" | "todas" = "ativas") => chamar<Reserva[]>("GET", `/api/reservas?status=${status}`),
+  minhasReservas: () => chamar<Reserva[]>("GET", "/api/minhas-reservas"),
 };
